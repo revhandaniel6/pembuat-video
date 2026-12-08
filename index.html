@@ -483,6 +483,29 @@ Pesan sekarang, link di bio!</textarea>
                 <div class="progress-track" id="whisperTrack"><div class="progress-fill" id="whisperFill"></div></div>
                 <p class="hint" id="whisperStatus" style="margin:6px 0 0; display:none;"></p>
                 <p class="hint" style="margin-top:8px;">AI Whisper mendengarkan lagu/rekamanmu lalu menulis kata-katanya otomatis, lengkap dengan timing tiap baris. AI-nya berjalan <strong>di perangkatmu sendiri</strong> — gratis, tanpa login, dan audio tidak diunggah ke mana pun. Pertama kali dipakai, model AI ±40 MB diunduh dari internet lalu tersimpan di browser (berikutnya langsung jalan). Di HP prosesnya bisa lambat, apalagi untuk audio panjang — biarkan tab ini terbuka selama proses berjalan.</p>
+                <div class="file-row" style="margin-top:14px;">
+                  <button type="button" class="btn btn-accent small" id="ttsBtn">🔊 Buat suara otomatis dari teks (AI)</button>
+                  <button type="button" class="btn btn-ghost small" id="ttsCancelBtn" style="display:none;">✕ Batalkan suara</button>
+                </div>
+                <div class="file-row" style="margin-top:8px; gap:10px; flex-wrap:wrap;">
+                  <label class="hint" style="margin:0;">Gaya suara
+                    <select id="ttsGaya" style="margin-left:4px;">
+                      <option value="auto" selected>Otomatis (ikut teks)</option>
+                      <option value="netral">Netral</option>
+                      <option value="semangat">Semangat</option>
+                      <option value="santai">Santai</option>
+                    </select></label>
+                  <label class="hint" style="margin:0;">Nada
+                    <select id="ttsNada" style="margin-left:4px;">
+                      <option value="auto" selected>Otomatis</option>
+                      <option value="cewek">Cewek</option>
+                      <option value="cowok">Cowok</option>
+                    </select></label>
+                </div>
+                <div class="progress-track" id="ttsTrack"><div class="progress-fill" id="ttsFill"></div></div>
+                <p class="hint" id="ttsStatus" style="margin:6px 0 0; display:none;"></p>
+                <div id="ttsVoices" style="display:none; margin-top:8px;"></div>
+                <p class="hint" style="margin-top:8px;">Tidak punya rekaman? AI membacakan teks videomu dengan suara Bahasa Indonesia, lalu teks &amp; adegan otomatis dikunci ke suaranya. Tiap tokoh dapat suara berbeda (cewek, cowok, anak, orang tua) dan gaya bicara mengikuti kalimatnya: tanda seru lebih semangat, tanda tanya nadanya naik, kata sedih lebih pelan. Tulis “Nama: kalimat” supaya tiap baris diucapkan tokoh tertentu. Berjalan <strong>di perangkatmu sendiri</strong> — gratis, tanpa login. Pertama kali dipakai, model suara ±38 MB diunduh lalu tersimpan di browser. Catatan: AI ini punya satu suara dasar, jadi beda tokoh &amp; emosi dibuat lewat pengolahan nada/kecepatan/warna suara — hasilnya mirip, bukan seperti pengisi suara asli.</p>
                 <p class="hint" id="transStatus" style="margin-top:8px;">Begitu audio terpasang, durasi video otomatis mengikuti panjang audio — teks &amp; adegan dikunci ke suara, bukan ke timer terpisah. Rekam suara lewat mikrofon juga langsung ditranskrip otomatis (Bahasa Indonesia) bila browser mendukung.</p>
                 <label class="flabel" for="bgFile">Foto latar (menggantikan latar tema)</label>
                 <input type="file" id="bgFile" accept="image/*" />
@@ -3210,6 +3233,14 @@ Pesan sekarang, link di bio!</textarea>
         playRecogBtn: document.getElementById("playRecogBtn"),
         whisperBtn: document.getElementById("whisperBtn"),
         whisperCancelBtn: document.getElementById("whisperCancelBtn"),
+        ttsBtn: document.getElementById("ttsBtn"),
+        ttsCancelBtn: document.getElementById("ttsCancelBtn"),
+        ttsGaya: document.getElementById("ttsGaya"),
+        ttsNada: document.getElementById("ttsNada"),
+        ttsTrack: document.getElementById("ttsTrack"),
+        ttsFill: document.getElementById("ttsFill"),
+        ttsStatus: document.getElementById("ttsStatus"),
+        ttsVoices: document.getElementById("ttsVoices"),
         whisperTrack: document.getElementById("whisperTrack"),
         whisperFill: document.getElementById("whisperFill"),
         whisperStatus: document.getElementById("whisperStatus"),
@@ -3848,7 +3879,7 @@ Pesan sekarang, link di bio!</textarea>
       el.audioFile.addEventListener("change", function () {
         var file = el.audioFile.files[0];
         if (!file) return;
-        if (state.audioSourceNode) { try { state.audioSourceNode.disconnect(); } catch (e) {} state.audioSourceNode = null; }
+        /* sumber audio WebAudio dipertahankan (hanya bisa dibuat sekali per elemen <audio>) */ ttsLast = null; if (el.ttsVoices) el.ttsVoices.style.display = "none";
         state.audioBlob = file;
         state.audioDur = 0;
         state.lineTimes = null;
@@ -4122,6 +4153,517 @@ Pesan sekarang, link di bio!</textarea>
           if (whisperBusy) whisperFail("Format audio ini tidak bisa dibaca browser untuk dianalisis AI.");
         });
       });
+      var TTS_WORKER_URL = "data:application/javascript;base64,LyogU3VhcmEgb3RvbWF0aXMgKFRUUykg4oCUIFdlYiBXb3JrZXIuCiAgIE1lbmphbGFua2FuIG1vZGVsIHN1YXJhIEJhaGFzYSBJbmRvbmVzaWEgKE1NUy1UVFMgLyBWSVRTLCBmYWNlYm9vay9tbXMtdHRzLWluZCkKICAgZGkgcGVyYW5na2F0IHBlbmdndW5hIGxld2F0IEB4ZW5vdmEvdHJhbnNmb3JtZXJzLiBQZXJwdXN0YWthYW4gKyBtb2RlbCBkaXVuZHVoCiAgIGRhcmkgQ0ROL0h1Z2dpbmcgRmFjZSBoYW55YSBzYWF0IHRvbWJvbCBkaWtsaWsgcGVydGFtYSBrYWxpLCBsYWx1IHRlcnNpbXBhbiBkaQogICBjYWNoZSBicm93c2VyLiBUZWtzIHRpZGFrIGRpa2lyaW0ga2Ugc2VydmVyIG1hbmEgcHVuLiBHcmF0aXMsIHRhbnBhIGxvZ2luLiAqLwoKaW1wb3J0U2NyaXB0cygiaHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L25wbS9AeGVub3ZhL3RyYW5zZm9ybWVyc0AyLjE3LjIvZGlzdC90cmFuc2Zvcm1lcnMubWluLmpzIik7Cgp2YXIgTU9ERUxTID0gWwogIHsgaWQ6ICJwYXlhbTEzOTQvdHJheGxhdGUtbW1zLXR0cy1pbmQiLCBxdWFudGl6ZWQ6IHRydWUgfSwgICAvKiDCsTM4IE1CICovCiAgeyBpZDogInNvdWJhNjcvbW1zLXR0cy1pbmQtT05OWCIsIHF1YW50aXplZDogZmFsc2UgfSAgICAgICAgIC8qIGNhZGFuZ2FuIMKxMTE0IE1CICovCl07CnZhciB0dHNQcm9taXNlID0gbnVsbDsKCmZ1bmN0aW9uIHByb2dyZXNzQ2IocCkgewogIGlmIChwICYmIHAuc3RhdHVzID09PSAicHJvZ3Jlc3MiICYmIHAuZmlsZSkgewogICAgcG9zdE1lc3NhZ2UoeyB0eXBlOiAiZG93bmxvYWQtcHJvZ3Jlc3MiLCBmaWxlOiBwLmZpbGUsIGxvYWRlZDogcC5sb2FkZWQgfHwgMCwgdG90YWw6IHAudG90YWwgfHwgMCB9KTsKICB9Cn0KCmZ1bmN0aW9uIHRyeUxvYWQoaSkgewogIGlmIChpID49IE1PREVMUy5sZW5ndGgpIHJldHVybiBQcm9taXNlLnJlamVjdChuZXcgRXJyb3IoIm1vZGVsIHN1YXJhIHRpZGFrIGJpc2EgZGltdWF0IikpOwogIHZhciBtID0gTU9ERUxTW2ldOwogIHJldHVybiBUcmFuc2Zvcm1lcnMucGlwZWxpbmUoInRleHQtdG8tc3BlZWNoIiwgbS5pZCwgeyBxdWFudGl6ZWQ6IG0ucXVhbnRpemVkLCBwcm9ncmVzc19jYWxsYmFjazogcHJvZ3Jlc3NDYiB9KQogICAgLmNhdGNoKGZ1bmN0aW9uIChlcnIpIHsKICAgICAgcG9zdE1lc3NhZ2UoeyB0eXBlOiAibW9kZWwtZmFsbGJhY2siLCBmcm9tOiBtLmlkLCBtZXNzYWdlOiBTdHJpbmcoKGVyciAmJiBlcnIubWVzc2FnZSkgfHwgZXJyKSB9KTsKICAgICAgcmV0dXJuIHRyeUxvYWQoaSArIDEpOwogICAgfSk7Cn0KCmZ1bmN0aW9uIGxvYWRNb2RlbCgpIHsKICBpZiAoIXR0c1Byb21pc2UpIHsKICAgIFRyYW5zZm9ybWVycy5lbnYuYWxsb3dMb2NhbE1vZGVscyA9IGZhbHNlOwogICAgVHJhbnNmb3JtZXJzLmVudi51c2VCcm93c2VyQ2FjaGUgPSB0cnVlOwogICAgdHRzUHJvbWlzZSA9IHRyeUxvYWQoMCk7CiAgICB0dHNQcm9taXNlLmNhdGNoKGZ1bmN0aW9uICgpIHsgdHRzUHJvbWlzZSA9IG51bGw7IH0pOwogIH0KICByZXR1cm4gdHRzUHJvbWlzZTsKfQoKc2VsZi5vbm1lc3NhZ2UgPSBmdW5jdGlvbiAoZSkgewogIHZhciBtc2cgPSBlLmRhdGEgfHwge307CiAgaWYgKG1zZy50eXBlICE9PSAic3ludGgiIHx8ICFtc2cuaXRlbXMpIHJldHVybjsKICBsb2FkTW9kZWwoKS50aGVuKGZ1bmN0aW9uICh0dHMpIHsKICAgIHBvc3RNZXNzYWdlKHsgdHlwZTogInJlYWR5IiB9KTsKICAgIHZhciBpdGVtcyA9IG1zZy5pdGVtcywgY2hhaW4gPSBQcm9taXNlLnJlc29sdmUoKTsKICAgIGl0ZW1zLmZvckVhY2goZnVuY3Rpb24gKGl0LCBpKSB7CiAgICAgIGNoYWluID0gY2hhaW4udGhlbihmdW5jdGlvbiAoKSB7CiAgICAgICAgcmV0dXJuIHR0cyhpdC50ZXh0KS50aGVuKGZ1bmN0aW9uIChvdXQpIHsKICAgICAgICAgIHZhciBhdWRpbyA9IG5ldyBGbG9hdDMyQXJyYXkob3V0LmF1ZGlvKTsKICAgICAgICAgIHBvc3RNZXNzYWdlKHsgdHlwZTogIml0ZW0iLCBrZXk6IGl0LmtleSwgYXVkaW86IGF1ZGlvLCBzcjogb3V0LnNhbXBsaW5nX3JhdGUsIGRvbmU6IGkgKyAxLCB0b3RhbDogaXRlbXMubGVuZ3RoIH0sIFthdWRpby5idWZmZXJdKTsKICAgICAgICB9KTsKICAgICAgfSk7CiAgICB9KTsKICAgIHJldHVybiBjaGFpbjsKICB9KS50aGVuKGZ1bmN0aW9uICgpIHsKICAgIHBvc3RNZXNzYWdlKHsgdHlwZTogImRvbmUiIH0pOwogIH0pLmNhdGNoKGZ1bmN0aW9uIChlcnIpIHsKICAgIHBvc3RNZXNzYWdlKHsgdHlwZTogImVycm9yIiwgbWVzc2FnZTogU3RyaW5nKChlcnIgJiYgZXJyLm1lc3NhZ2UpIHx8IGVycikgfSk7CiAgfSk7Cn07Cg==";
+      /* ================= SUARA OTOMATIS DARI TEKS (AI TTS, berjalan di perangkat) =================
+         Model MMS-TTS Bahasa Indonesia (VITS) dijalankan di Web Worker. Tiap baris naskah
+         disuarakan terpisah, lalu diolah per tokoh (nada, kecepatan, warna suara) dan per
+         suasana kalimat (semangat/tanya/sedih/marah). Timing tiap baris diukur dari buffer
+         AKHIR, sehingga teks & adegan selalu pas dengan suara. MMS-TTS hanya punya SATU
+         suara dasar — beda tokoh & emosi dibuat lewat pengolahan audio (pendekatan). */
+      var TTS_SR_FALLBACK = 16000;
+      var ttsWorker = null, ttsBusy = false, ttsDl = {}, ttsRaw = {}, ttsPending = null;
+      var ttsLast = null; /* hasil terakhir: { plan, sig } */
+      var ttsVoiceOverride = {}; /* nama tokoh -> jenis suara pilihan pengguna */
+      var VOICE_TYPES = {
+        narator: { label: "Narator", variants: [
+          { st: 0, rate: 1.0, eq: [{ t: "lowshelf", f: 180, g: 2 }, { t: "peaking", f: 2500, g: 1.5, q: 1 }] }] },
+        cewek: { label: "Cewek", variants: [
+          { st: 3.5, rate: 1.04, eq: [{ t: "highshelf", f: 3200, g: 4 }, { t: "lowshelf", f: 200, g: -4 }] },
+          { st: 2.5, rate: 0.98, eq: [{ t: "peaking", f: 1200, g: 3, q: 0.8 }, { t: "lowshelf", f: 220, g: -2 }] },
+          { st: 4.8, rate: 1.1, eq: [{ t: "highshelf", f: 4500, g: 5 }, { t: "peaking", f: 600, g: -3, q: 1 }] }] },
+        cowok: { label: "Cowok", variants: [
+          { st: -3, rate: 0.97, eq: [{ t: "lowshelf", f: 220, g: 5 }, { t: "highshelf", f: 4000, g: -3 }] },
+          { st: -1.5, rate: 1.06, eq: [{ t: "peaking", f: 900, g: 3, q: 0.9 }, { t: "lowshelf", f: 160, g: 2 }] },
+          { st: -4, rate: 0.92, eq: [{ t: "lowshelf", f: 300, g: 6 }, { t: "peaking", f: 2500, g: -3, q: 1 }] }] },
+        anak: { label: "Anak", variants: [
+          { st: 6, rate: 1.1, eq: [{ t: "highshelf", f: 3000, g: 4 }, { t: "lowshelf", f: 300, g: -6 }] },
+          { st: 7, rate: 1.12, eq: [{ t: "peaking", f: 1800, g: 4, q: 1 }, { t: "lowshelf", f: 300, g: -6 }] }] },
+        tua: { label: "Bapak/Ibu tua", variants: [
+          { st: -4, rate: 0.88, eq: [{ t: "lowshelf", f: 250, g: 3 }, { t: "highshelf", f: 3500, g: -6 }, { t: "peaking", f: 1000, g: 2, q: 1.2 }], trem: 5.5 },
+          { st: -3, rate: 0.9, eq: [{ t: "peaking", f: 700, g: 4, q: 1 }, { t: "highshelf", f: 3000, g: -6 }], trem: 6 }] },
+        tuacewek: { label: "Nenek", hidden: true, variants: [
+          { st: 1, rate: 0.88, eq: [{ t: "peaking", f: 1100, g: 4, q: 1 }, { t: "highshelf", f: 3500, g: -5 }, { t: "lowshelf", f: 200, g: -3 }], trem: 6 }] },
+        robot: { label: "Robot/Lucu", variants: [
+          { st: 1, rate: 1.0, eq: [{ t: "peaking", f: 1500, g: 6, q: 2 }, { t: "highpass", f: 250 }], robot: 1 }] }
+      };
+      var VOICE_CHOICES = [["cewek", "Cewek"], ["cowok", "Cowok"], ["anak", "Anak"], ["tua", "Bapak/Ibu tua"], ["tuacewek", "Nenek"], ["robot", "Robot/Lucu"], ["narator", "Narator"]];
+      function setTtsStatus(msg) {
+        if (!el.ttsStatus) return;
+        el.ttsStatus.textContent = msg || "";
+        el.ttsStatus.style.display = msg ? "block" : "none";
+      }
+      function ttsShowProgress(show) {
+        if (el.ttsTrack) el.ttsTrack.style.display = show ? "block" : "none";
+        if (el.ttsCancelBtn) el.ttsCancelBtn.style.display = show ? "" : "none";
+        if (el.ttsBtn) el.ttsBtn.disabled = !!show;
+      }
+      function ttsSetBar(p) { if (el.ttsFill) el.ttsFill.style.width = Math.max(0, Math.min(100, p)) + "%"; }
+      function ttsKillWorker() { if (ttsWorker) { try { ttsWorker.terminate(); } catch (e) {} ttsWorker = null; } }
+      function ttsFail(msg) {
+        ttsBusy = false; ttsPending = null;
+        ttsShowProgress(false);
+        setTtsStatus(msg + " Kamu tetap bisa unggah lagu/rekaman suara sendiri, atau rekam suaramu langsung di panel ini.");
+      }
+
+      /* ---------- teks -> kata yang bisa diucapkan model ---------- */
+      var NUM_W = ["nol", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
+      function terbilang(n) {
+        n = Math.floor(n);
+        if (n < 12) return NUM_W[n];
+        if (n < 20) return terbilang(n - 10) + " belas";
+        if (n < 100) return terbilang(Math.floor(n / 10)) + " puluh" + (n % 10 ? " " + terbilang(n % 10) : "");
+        if (n < 200) return "seratus" + (n - 100 ? " " + terbilang(n - 100) : "");
+        if (n < 1000) return terbilang(Math.floor(n / 100)) + " ratus" + (n % 100 ? " " + terbilang(n % 100) : "");
+        if (n < 2000) return "seribu" + (n - 1000 ? " " + terbilang(n - 1000) : "");
+        if (n < 1e6) return terbilang(Math.floor(n / 1000)) + " ribu" + (n % 1000 ? " " + terbilang(n % 1000) : "");
+        if (n < 1e9) return terbilang(Math.floor(n / 1e6)) + " juta" + (n % 1e6 ? " " + terbilang(n % 1e6) : "");
+        if (n < 1e12) return terbilang(Math.floor(n / 1e9)) + " miliar" + (n % 1e9 ? " " + terbilang(n % 1e9) : "");
+        return String(n).split("").map(function (d) { return NUM_W[+d]; }).join(" ");
+      }
+      function numStr(s) { return terbilang(parseInt(s.replace(/[.,](?=\d{3}\b)/g, "").replace(/\D/g, ""), 10) || 0); }
+      function expandNumbers(t) {
+        t = " " + t.toLowerCase() + " ";
+        t = t.replace(/rp\.?\s*(\d+(?:[.,]\d+)*)\s*(rb|ribu|k)\b/g, function (m, a) { return " " + numStr(a) + " ribu rupiah "; });
+        t = t.replace(/rp\.?\s*(\d+(?:[.,]\d+)*)/g, function (m, a) { return " " + numStr(a) + " rupiah "; });
+        t = t.replace(/(\d+(?:[.,]\d+)*)\s*%/g, function (m, a) { return " " + numStr(a) + " persen "; });
+        t = t.replace(/\b(\d+)\s*(rb|k)\b/g, function (m, a) { return " " + numStr(a) + " ribu "; });
+        t = t.replace(/\d+(?:[.,]\d{3})*/g, function (m) { return " " + numStr(m) + " "; });
+        return t;
+      }
+      function speakableText(t) {
+        t = expandNumbers(t);
+        t = t.replace(/&/g, " dan ").replace(/\+/g, " plus ").replace(/@/g, " at ");
+        t = t.replace(/\b(yg)\b/g, "yang").replace(/\b(dgn)\b/g, "dengan").replace(/\b(gak|ga|nggak|enggak)\b/g, "nggak");
+        t = t.replace(/[^a-z' \-]/g, " ").replace(/\s+/g, " ").trim();
+        return t;
+      }
+      /* Pisahkan label pembicara "Nama: teks" dan awalan "chat:". */
+      function splitSpeaker(line) {
+        var isChat = /^chat\s*:/i.test(line);
+        var rest = line.replace(/^chat\s*:/i, "").trim();
+        var name = null;
+        var m = rest.match(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ .'\-]{0,22})\s*:\s*(.+)$/);
+        if (m && m[1].trim().split(/\s+/).length <= 3) { name = m[1].trim(); rest = m[2].trim(); }
+        return { isChat: isChat, name: name, text: rest };
+      }
+      /* Potong kalimat di koma / titik / tanda seru / tanya → jeda alami. */
+      function chunkLine(text) {
+        text = expandNumbers(text);
+        var out = [], re = /[^,.;:!?…]+[,.;:!?…]*/g, m;
+        while ((m = re.exec(text))) {
+          var raw = m[0], punct = (raw.match(/[,.;:!?…]+$/) || [""])[0];
+          var sp = speakableText(raw);
+          if (!sp) { if (out.length && /[.!?…]/.test(punct)) out[out.length - 1].pause = Math.max(out[out.length - 1].pause, 0.32); continue; }
+          var pause = /[.!?…]/.test(punct) ? 0.32 : (/[,;:]/.test(punct) ? 0.17 : 0.06);
+          if (out.length && sp.split(" ").length <= 1 && out[out.length - 1].text.length < 60 && /[,]/.test(out[out.length - 1].punct)) {
+            out[out.length - 1].text += " " + sp; out[out.length - 1].pause = pause; out[out.length - 1].punct = punct; continue;
+          }
+          out.push({ text: sp, pause: pause, punct: punct });
+        }
+        return out;
+      }
+      /* Suasana kalimat dari tanda baca & kata kunci. */
+      function lineMood(t) {
+        var s = " " + t.toLowerCase() + " ";
+        function has() { for (var i = 0; i < arguments.length; i++) if (s.indexOf(arguments[i]) !== -1) return true; return false; }
+        if (has("marah", "kesal", "sebel", "emosi", "benci", "awas kamu", "keterlaluan")) return "marah";
+        if (has("sedih", "maaf", "kecewa", "nangis", "menangis", "galau", "duka", "kasihan", "sayang sekali", "hiks")) return "sedih";
+        if (/!/.test(t) || has(" wah", "asik", "asyik", "hore", "kaget", "astaga", "senang", "seru", "mantap", "keren", "yey", "horee")) return "semangat";
+        if (/\?\s*$/.test(t) || /\?/.test(t)) return "tanya";
+        return "netral";
+      }
+      var MOOD_MOD = {
+        netral: { rate: 1, st: 0, gain: 1 },
+        semangat: { rate: 1.12, st: 1.5, gain: 1.08 },
+        tanya: { rate: 1.0, st: 0.8, gain: 1 },
+        sedih: { rate: 0.87, st: -1.2, gain: 0.85 },
+        marah: { rate: 1.1, st: 0.5, gain: 1.2 },
+        santai: { rate: 0.92, st: -0.4, gain: 0.95 }
+      };
+
+      /* ---------- siapa yang bicara di tiap baris ---------- */
+      function hashStr(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+      function charVoiceType(ch) {
+        if (!ch) return null;
+        var id = ch.id || "", nm = (ch.name || "").toLowerCase();
+        if (/adik|anak/.test(id + " " + nm)) return "anak";
+        if (/nenek/.test(id + " " + nm)) return "tuacewek";
+        if (/kakek|pakrt|ayahkumis/.test(id)) return "tua";
+        return ch.g === "f" ? "cewek" : "cowok";
+      }
+      function nameVoiceType(name) {
+        var n = " " + name.toLowerCase() + " ";
+        for (var i = 0; i < CHARS.length; i++) {
+          var cn = CHARS[i].name.toLowerCase().split("(")[0].trim();
+          if (n.trim() === cn || n.trim() === CHARS[i].id) return charVoiceType(CHARS[i]);
+        }
+        if (/ (nenek|oma|mbah putri|nek) /.test(n)) return "tuacewek";
+        if (/ (kakek|opa|mbah|engkong|pak tua|aki) /.test(n)) return "tua";
+        if (/ (adik|adek|dek|anak|bocil|si kecil) /.test(n)) return "anak";
+        if (/ (robot|alien|hantu|bot) /.test(n)) return "robot";
+        if (/ (ibu|bu|mama|mamah|bunda|umi|kakak|kak|mbak|teteh|cewek|tante|uni|nona|siti|dewi|putri|ani|rina|sari|nisa|ayu|wati|lestari|indah) /.test(n)) return "cewek";
+        if (/ (ayah|bapak|pak|papa|abah|abi|mas|abang|bang|om|cowok|uda|budi|andi|joko|rudi|eko|agus|dimas|rizky|daniel|niel) /.test(n)) return "cowok";
+        return null;
+      }
+      function speakerPlan(lines) {
+        var theme = state.theme || {}, hasTitle = !!el.title.value.trim();
+        var nada = el.ttsNada ? el.ttsNada.value : "auto";
+        var plan = [], speakers = {}, order = [];
+        function addSpk(key, display, type) {
+          if (!speakers[key]) { speakers[key] = { key: key, name: display, autoType: type }; order.push(key); }
+          return key;
+        }
+        var narType = nada === "cewek" ? "cewek" : (nada === "cowok" ? "cowok" : "narator");
+        if (hasTitle) plan.push({ kind: "title", text: el.title.value.trim(), spk: addSpk("__narator", "Narator", narType), mood: "semangat", isChat: false });
+        lines.forEach(function (ln, i) {
+          var sp = splitSpeaker(ln), key, type;
+          if (sp.name) {
+            key = "n:" + sp.name.toLowerCase();
+            type = nameVoiceType(sp.name);
+            addSpk(key, sp.name, type);
+          } else if (theme.char) {
+            var sceneIdx = hasTitle ? i + 1 : i;
+            var ch = (theme.style === "cerita" && sceneIdx % 2 === 1) ? partnerChar() : activeChar();
+            key = "c:" + ch.id;
+            type = charVoiceType(ch);
+            if (nada !== "auto" && theme.style !== "cerita") type = nada;
+            addSpk(key, (ch.name || "Tokoh").split("(")[0].trim(), type);
+          } else {
+            key = addSpk("__narator", "Narator", narType);
+          }
+          plan.push({ kind: "line", idx: i, text: sp.text, spk: key, mood: lineMood(sp.text), isChat: sp.isChat });
+        });
+        /* Tentukan jenis & varian suara tiap tokoh — tidak ada dua tokoh yang sama persis. */
+        var usedCount = {}, usedHash = {};
+        var unknownToggle = 0;
+        order.forEach(function (key) {
+          var s = speakers[key];
+          var type = ttsVoiceOverride[key] || s.autoType;
+          if (!type) { type = (hashStr(key) + unknownToggle++) % 2 ? "cewek" : "cowok"; }
+          s.type = type;
+          var vs = VOICE_TYPES[type].variants;
+          var n = usedCount[type] || 0;
+          usedCount[type] = n + 1;
+          var base = vs[(hashStr(key) + n) % vs.length];
+          if (n > 0) {
+            /* tokoh ke-2, ke-3 dari jenis yang sama: geser varian + nada supaya tetap beda */
+            base = vs[(usedHash[type] + n) % vs.length];
+            base = Object.assign({}, base, { st: base.st + (n % 2 ? 1.3 : -1.3) * Math.ceil(n / 2), rate: base.rate * (n % 2 ? 1.05 : 0.95) });
+          } else usedHash[type] = hashStr(key);
+          s.voice = base;
+        });
+        return { items: plan, speakers: speakers, order: order };
+      }
+
+      /* ---------- pengolahan audio (tanpa server) ---------- */
+      /* WSOLA: ubah durasi tanpa mengubah nada. d = durasi baru / durasi lama. */
+      function timeStretch(x, d) {
+        if (Math.abs(d - 1) < 0.01 || x.length < 2048) return x;
+        var N = 480, Hs = 240, tol = 100, outLen = Math.round(x.length * d);
+        var out = new Float32Array(outLen + N), ws = new Float32Array(outLen + N), win = new Float32Array(N), j;
+        for (j = 0; j < N; j++) win[j] = 0.5 - 0.5 * Math.cos(2 * Math.PI * j / (N - 1));
+        var maxPos = x.length - N, prev = 0;
+        for (var k = 0; k * Hs < outLen; k++) {
+          var target = Math.min(maxPos, Math.round(k * Hs / d)), pos = target;
+          if (k > 0) {
+            var nat = Math.min(maxPos, prev + Hs), best = -Infinity;
+            var lo = Math.max(0, target - tol), hi = Math.min(maxPos, target + tol);
+            for (var p = lo; p <= hi; p += 2) {
+              var c = 0;
+              for (j = 0; j < N; j += 4) c += x[nat + j] * x[p + j];
+              if (c > best) { best = c; pos = p; }
+            }
+          }
+          var o = k * Hs;
+          for (j = 0; j < N; j++) { out[o + j] += x[pos + j] * win[j]; ws[o + j] += win[j]; }
+          prev = pos;
+        }
+        var res = new Float32Array(outLen);
+        for (j = 0; j < outLen; j++) res[j] = ws[j] > 1e-3 ? out[j] / ws[j] : 0;
+        return res;
+      }
+      function resampleBy(x, r) {
+        if (Math.abs(r - 1) < 0.003) return x;
+        var n = Math.max(1, Math.floor(x.length / r)), y = new Float32Array(n);
+        for (var i = 0; i < n; i++) { var p = i * r, a = Math.floor(p), f = p - a; y[i] = (x[a] || 0) * (1 - f) + (x[a + 1] || 0) * f; }
+        return y;
+      }
+      /* nada (semitone) + kecepatan sekaligus; timing diukur dari hasil akhir. */
+      function pitchRate(x, st, rate) {
+        var r = Math.pow(2, st / 12);
+        return resampleBy(timeStretch(x, r / rate), r);
+      }
+      function applyVoiceFx(x, sr, voice, isChat) {
+        var eq = (voice.eq || []).slice();
+        if (isChat) eq.push({ t: "highpass", f: 320 }, { t: "lowpass", f: 3400 }, { t: "peaking", f: 1800, g: 4, q: 1 });
+        var y = x, i;
+        if (voice.robot) {
+          y = new Float32Array(x.length);
+          for (i = 0; i < x.length; i++) y[i] = x[i] * (0.55 + 0.45 * Math.sin(2 * Math.PI * 70 * i / sr));
+        }
+        if (voice.trem) {
+          if (y === x) y = new Float32Array(x);
+          for (i = 0; i < y.length; i++) y[i] *= 1 - 0.12 * (0.5 + 0.5 * Math.sin(2 * Math.PI * voice.trem * i / sr));
+        }
+        if (!eq.length || !window.OfflineAudioContext) return Promise.resolve(y);
+        var off;
+        try { off = new OfflineAudioContext(1, y.length, sr); } catch (e) { return Promise.resolve(y); }
+        var buf = off.createBuffer(1, y.length, sr);
+        buf.getChannelData(0).set(y);
+        var src = off.createBufferSource(); src.buffer = buf;
+        var node = src;
+        eq.forEach(function (b) {
+          var f = off.createBiquadFilter(); f.type = b.t; f.frequency.value = Math.min(b.f, sr / 2 - 100);
+          if (b.g != null) f.gain.value = b.g;
+          if (b.q != null) f.Q.value = b.q;
+          node.connect(f); node = f;
+        });
+        node.connect(off.destination); src.start(0);
+        return off.startRendering().then(function (rb) { return rb.getChannelData(0); }, function () { return y; });
+      }
+      function normalizePeak(x, target) {
+        var pk = 0, i; for (i = 0; i < x.length; i++) { var a = Math.abs(x[i]); if (a > pk) pk = a; }
+        if (pk < 1e-4) return x;
+        var g = target / pk; for (i = 0; i < x.length; i++) x[i] *= g;
+        return x;
+      }
+      function trimSilence(x) {
+        var thr = 0.01, a = 0, b = x.length - 1;
+        while (a < b && Math.abs(x[a]) < thr) a++;
+        while (b > a && Math.abs(x[b]) < thr) b--;
+        a = Math.max(0, a - 160); b = Math.min(x.length - 1, b + 320);
+        return x.subarray(a, b + 1);
+      }
+      function encodeWav(samples, sr) {
+        var n = samples.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), i;
+        function ws(o, s) { for (var k = 0; k < s.length; k++) v.setUint8(o + k, s.charCodeAt(k)); }
+        ws(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); ws(8, "WAVEfmt "); v.setUint32(16, 16, true);
+        v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true);
+        v.setUint16(32, 2, true); v.setUint16(34, 16, true); ws(36, "data"); v.setUint32(40, n * 2, true);
+        for (i = 0; i < n; i++) { var s = Math.max(-1, Math.min(1, samples[i])); v.setInt16(44 + i * 2, s < 0 ? s * 32768 : s * 32767, true); }
+        return new Blob([buf], { type: "audio/wav" });
+      }
+      function styleMood(itemMood) {
+        var g = el.ttsGaya ? el.ttsGaya.value : "auto";
+        if (g === "netral") return "netral";
+        if (g === "semangat") return itemMood === "sedih" ? "sedih" : "semangat";
+        if (g === "santai") return itemMood === "marah" ? "marah" : "santai";
+        return itemMood;
+      }
+      /* Olah satu baris (beberapa potongan) dengan suara tokohnya → { audio, pauses } */
+      function renderItem(it, voice, sr) {
+        var mm = MOOD_MOD[styleMood(it.mood)] || MOOD_MOD.netral;
+        var parts = [];
+        var chain = Promise.resolve();
+        it.chunks.forEach(function (ck, ci) {
+          chain = chain.then(function () {
+            var raw = ttsRaw[ck.text];
+            if (!raw) return;
+            var st = voice.st + mm.st;
+            /* pertanyaan: potongan terakhir sedikit naik */
+            if (it.mood === "tanya" && ci === it.chunks.length - 1) st += 1;
+            var y = pitchRate(trimSilence(raw), st, voice.rate * mm.rate);
+            return applyVoiceFx(y, sr, voice, it.isChat).then(function (z) {
+              parts.push({ a: normalizePeak(new Float32Array(z), Math.min(0.95, 0.72 * mm.gain)), pause: ck.pause });
+            });
+          });
+        });
+        return chain.then(function () { return parts; });
+      }
+      function bodySig() { return JSON.stringify([el.title.value.trim(), bodyLines(), state.theme && state.theme.id, state.charId]); }
+
+      /* Susun semua baris → satu WAV + timing baris terkunci, lalu pasang sebagai audio video. */
+      function assembleAndAttach(plan, sr) {
+        setTtsStatus("Mengatur suara tiap tokoh & menyusun timing…");
+        var segs = [], chain = Promise.resolve();
+        plan.items.forEach(function (it) {
+          chain = chain.then(function () {
+            return renderItem(it, plan.speakers[it.spk].voice, sr).then(function (parts) { segs.push({ it: it, parts: parts }); });
+          });
+        });
+        return chain.then(function () {
+          var lead = 0.25, tail = 0.6, total = lead, prevSpk = null, i, j;
+          var layout = segs.map(function (sg, k) {
+            var gapBefore = k === 0 ? 0 : (0.35 + (prevSpk && prevSpk !== sg.it.spk ? 0.25 : 0));
+            prevSpk = sg.it.spk;
+            total += gapBefore;
+            var start = total;
+            sg.parts.forEach(function (p, pi) { total += p.a.length / sr + (pi < sg.parts.length - 1 ? p.pause : 0); });
+            return { start: start, end: total };
+          });
+          total += tail;
+          var out = new Float32Array(Math.ceil(total * sr) + 16);
+          segs.forEach(function (sg, k) {
+            var pos = Math.round(layout[k].start * sr);
+            sg.parts.forEach(function (p, pi) {
+              out.set(p.a, pos);
+              pos += p.a.length + (pi < sg.parts.length - 1 ? Math.round(p.pause * sr) : 0);
+            });
+          });
+          var lines = bodyLines(), times = lines.map(function () { return null; });
+          segs.forEach(function (sg, k) {
+            if (sg.it.kind === "line") times[sg.it.idx] = Math.max(0, Math.round((layout[k].start - 0.05) * 100) / 100);
+          });
+          for (i = 0; i < times.length; i++) if (times[i] == null) times[i] = i ? times[i - 1] : lead;
+          var blob = encodeWav(out, sr);
+          /* pasang persis seperti audio unggahan */
+          state.audioBlob = blob;
+          state.audioDur = out.length / sr;
+          el.audioPreview.src = URL.createObjectURL(blob);
+          el.audioPreview.style.display = "block";
+          state.lineTimes = times;
+          state.bodyTouched = true;
+          state.offset = 0;
+          var offI = document.getElementById("offInput"); if (offI) offI.value = 0;
+          state.elapsed = 0;
+          ttsLast = { plan: plan, sig: bodySig(), sr: sr };
+          el.recStatus.textContent = "Suara otomatis (AI) terpasang — " + fmtTime(state.audioDur) + ".";
+          probeAudioDuration();
+          updateTotalInfo();
+          renderVoiceList(plan);
+          var spkN = plan.order.length;
+          setTtsStatus("Selesai! Suara otomatis dibuat untuk " + lines.length + " baris" + (spkN > 1 ? " dengan " + spkN + " suara tokoh berbeda" : "") + " (" + fmtTime(state.audioDur) + "). Teks & adegan sudah dikunci ke suaranya. Putar pratinjau, lalu Buat video — suaranya ikut terekam.");
+          setTransStatus("Suara otomatis dari teks terpasang: durasi video mengikuti suara, tiap baris muncul tepat saat diucapkan.");
+        });
+      }
+      function renderVoiceList(plan) {
+        if (!el.ttsVoices) return;
+        el.ttsVoices.innerHTML = "";
+        if (!plan || !plan.order.length) { el.ttsVoices.style.display = "none"; return; }
+        el.ttsVoices.style.display = "block";
+        var h = document.createElement("div"); h.className = "flabel"; h.textContent = "Suara tiap tokoh"; el.ttsVoices.appendChild(h);
+        plan.order.forEach(function (key) {
+          var s = plan.speakers[key];
+          var row = document.createElement("div"); row.className = "file-row"; row.style.marginTop = "6px";
+          var nm = document.createElement("span"); nm.className = "file-name"; nm.textContent = s.name; nm.style.minWidth = "90px";
+          var sel = document.createElement("select"); sel.setAttribute("aria-label", "Suara " + s.name);
+          VOICE_CHOICES.forEach(function (c) { var o = document.createElement("option"); o.value = c[0]; o.textContent = c[1]; if (c[0] === s.type) o.selected = true; sel.appendChild(o); });
+          sel.addEventListener("change", function () {
+            if (ttsBusy) { sel.value = s.type; return; }
+            ttsVoiceOverride[key] = sel.value;
+            regenerateFromRaw("Mengganti suara " + s.name + "…");
+          });
+          var pv = document.createElement("button"); pv.type = "button"; pv.className = "btn btn-ghost small"; pv.textContent = "▶ Dengar";
+          pv.addEventListener("click", function () { previewSpeaker(key); });
+          row.appendChild(nm); row.appendChild(sel); row.appendChild(pv);
+          el.ttsVoices.appendChild(row);
+        });
+      }
+      var ttsPreviewAudio = null;
+      function previewSpeaker(key) {
+        if (!ttsLast) return;
+        var plan = speakerPlan(bodyLines());
+        var it = null;
+        plan.items.forEach(function (x) { if (!it && x.spk === key) it = x; });
+        if (!it || !plan.speakers[key]) return;
+        it.chunks = chunkLine(it.text);
+        if (it.chunks.some(function (c) { return !ttsRaw[c.text]; })) { setTtsStatus("Teks berubah — klik “Buat suara otomatis” lagi dulu."); return; }
+        renderItem(it, plan.speakers[key].voice, ttsLast.sr).then(function (parts) {
+          var len = 0; parts.forEach(function (p) { len += p.a.length + Math.round(p.pause * ttsLast.sr); });
+          var buf = new Float32Array(len), pos = 0;
+          parts.forEach(function (p) { buf.set(p.a, pos); pos += p.a.length + Math.round(p.pause * ttsLast.sr); });
+          if (ttsPreviewAudio) { try { ttsPreviewAudio.pause(); } catch (e) {} }
+          ttsPreviewAudio = new Audio(URL.createObjectURL(encodeWav(buf, ttsLast.sr)));
+          ttsPreviewAudio.play().catch(function () {});
+        });
+      }
+      /* Ubah suara/gaya tanpa unduh ulang: pakai hasil model yang tersimpan, hanya olah ulang. */
+      function regenerateFromRaw(msg) {
+        if (!ttsLast || ttsBusy) return;
+        var plan = buildTtsPlan();
+        var missing = collectMissing(plan);
+        if (missing.length) { startTts(); return; }
+        ttsBusy = true; ttsShowProgress(true); ttsSetBar(100); setTtsStatus(msg || "Mengolah ulang suara…");
+        try { el.audioPreview.pause(); } catch (e) {}
+        assembleAndAttach(plan, ttsLast.sr).then(function () { ttsBusy = false; ttsShowProgress(false); },
+          function (err) { ttsFail("Gagal mengolah suara (" + ((err && err.message) || err) + ")."); });
+      }
+      function buildTtsPlan() {
+        var plan = speakerPlan(bodyLines());
+        plan.items = plan.items.filter(function (it) { it.chunks = chunkLine(it.text); return true; });
+        return plan;
+      }
+      function collectMissing(plan) {
+        var need = [], seen = {};
+        plan.items.forEach(function (it) { it.chunks.forEach(function (c) { if (!ttsRaw[c.text] && !seen[c.text]) { seen[c.text] = 1; need.push(c.text); } }); });
+        return need;
+      }
+      function onTtsMessage(ev) {
+        var m = (ev && ev.data) || {};
+        if (!ttsBusy || !ttsPending) return;
+        if (m.type === "download-progress") {
+          ttsDl[m.file] = { loaded: m.loaded || 0, total: m.total || 0 };
+          var L = 0, T = 0;
+          Object.keys(ttsDl).forEach(function (k) { L += ttsDl[k].loaded; T += ttsDl[k].total; });
+          if (T > 0) {
+            ttsSetBar((L / T) * 100);
+            setTtsStatus("Mengunduh model suara AI… " + (L / 1048576).toFixed(1).replace(".", ",") + " MB dari " + (T / 1048576).toFixed(1).replace(".", ",") + " MB (" + Math.round((L / T) * 100) + "%). Unduhan pertama saja — berikutnya tersimpan di browser.");
+          }
+        } else if (m.type === "model-fallback") {
+          ttsDl = {};
+          setTtsStatus("Model utama gagal dimuat, mencoba model cadangan (±114 MB)…");
+        } else if (m.type === "ready") {
+          ttsSetBar(0);
+          setTtsStatus("Model suara siap. Menyuarakan teks…");
+        } else if (m.type === "item") {
+          ttsRaw[m.key] = m.audio;
+          ttsPending.sr = m.sr || TTS_SR_FALLBACK;
+          ttsSetBar((m.done / m.total) * 100);
+          setTtsStatus("Menyuarakan teks… bagian " + m.done + " dari " + m.total + ". Di HP bisa agak lama — biarkan tab ini terbuka.");
+        } else if (m.type === "done") {
+          var p = ttsPending;
+          assembleAndAttach(p.plan, p.sr || TTS_SR_FALLBACK).then(function () {
+            ttsBusy = false; ttsPending = null; ttsShowProgress(false);
+          }, function (err) { ttsFail("Gagal menyusun suara (" + ((err && err.message) || err) + ")."); });
+        } else if (m.type === "error") {
+          ttsKillWorker();
+          ttsFail("Suara otomatis gagal dibuat (" + (m.message || "kesalahan tidak dikenal") + ").");
+        }
+      }
+      function startTts() {
+        if (ttsBusy) return;
+        var lines = bodyLines();
+        if (!lines.length && !el.title.value.trim()) { setTtsStatus("Tulis dulu teks videonya di panel Teks & durasi, lalu klik lagi."); return; }
+        if (!window.Worker) { ttsFail("Browser ini tidak mendukung Web Worker, jadi suara otomatis tidak bisa dibuat."); return; }
+        if (state.playRecog) { stopPlayRecog(); }
+        if (state.tap.active) stopTapSync();
+        try { el.audioPreview.pause(); } catch (e) {}
+        var plan = buildTtsPlan();
+        var need = collectMissing(plan);
+        ttsBusy = true; ttsDl = {};
+        ttsShowProgress(true); ttsSetBar(0);
+        ttsPending = { plan: plan, sr: (ttsLast && ttsLast.sr) || TTS_SR_FALLBACK };
+        if (!need.length) { onTtsMessage({ data: { type: "done" } }); return; }
+        setTtsStatus("Memuat AI suara… pertama kali, model ±38 MB diunduh dulu (tersimpan di browser untuk seterusnya).");
+        try {
+          if (!ttsWorker) {
+            ttsWorker = new Worker(TTS_WORKER_URL);
+            ttsWorker.onmessage = onTtsMessage;
+            ttsWorker.onerror = function () {
+              if (ttsBusy) ttsFail("AI suara gagal dimuat — unduhan pertamanya butuh koneksi internet.");
+              ttsKillWorker();
+            };
+          }
+          ttsWorker.postMessage({ type: "synth", items: need.map(function (t) { return { key: t, text: t }; }) });
+        } catch (e) {
+          ttsFail("AI suara tidak bisa dijalankan di browser ini.");
+        }
+      }
+      el.ttsBtn.addEventListener("click", startTts);
+      el.ttsCancelBtn.addEventListener("click", function () {
+        if (!ttsBusy) return;
+        ttsKillWorker(); ttsBusy = false; ttsPending = null; ttsShowProgress(false);
+        setTtsStatus("Pembuatan suara dibatalkan. Model yang sudah terunduh tersimpan di browser, jadi berikutnya lebih cepat.");
+      });
+      [el.ttsGaya, el.ttsNada].forEach(function (s) {
+        if (s) s.addEventListener("change", function () { if (el.ttsNada === s) ttsVoiceOverride = {}; if (ttsLast && state.audioBlob && ttsLast.sig === bodySig()) regenerateFromRaw("Menerapkan gaya/nada suara baru…"); });
+      });
+      el.body.addEventListener("input", function () {
+        if (ttsLast && state.audioBlob && bodySig() !== ttsLast.sig) setTtsStatus("Teks berubah — klik “🔊 Buat suara otomatis dari teks” lagi supaya suara & adegan tetap pas. (Baris yang tidak berubah tidak perlu diproses ulang.)");
+      });
+      el.title.addEventListener("input", function () {
+        if (ttsLast && state.audioBlob && bodySig() !== ttsLast.sig) setTtsStatus("Judul/teks berubah — klik “🔊 Buat suara otomatis dari teks” lagi supaya suara tetap pas.");
+      });
       /* Samakan teks dengan jeda audio: deteksi energi/hening, baris dipetakan ke potongan suara. */
       function detectSpeechSegs(buf) {
         var ch = buf.getChannelData(0);
@@ -4270,7 +4812,7 @@ Pesan sekarang, link di bio!</textarea>
           state.voiceRecorder.ondataavailable = function (e) { if (e.data.size) state.voiceChunks.push(e.data); };
           state.voiceRecorder.onstop = function () {
             var blob = new Blob(state.voiceChunks, { type: state.voiceRecorder.mimeType || "audio/webm" });
-            if (state.audioSourceNode) { try { state.audioSourceNode.disconnect(); } catch (e) {} state.audioSourceNode = null; }
+            /* sumber audio WebAudio dipertahankan (hanya bisa dibuat sekali per elemen <audio>) */ ttsLast = null; if (el.ttsVoices) el.ttsVoices.style.display = "none";
             state.audioBlob = blob;
             state.audioDur = 0;
             el.audioPreview.src = URL.createObjectURL(blob);
@@ -4324,24 +4866,25 @@ Pesan sekarang, link di bio!</textarea>
         var tracks = videoStream.getVideoTracks().slice();
         var ac = null;
         try { ac = ensureAudioCtx(); } catch (e) { ac = null; }
-        if (ac && state.sfxGain) {
+        /* Satu jalur audio gabungan (musik/rekaman + efek suara), karena perekam video hanya menyimpan 1 jalur audio */
+        if (ac) {
           try {
+            if (ac.state === "suspended") ac.resume();
             state.exportDest = ac.createMediaStreamDestination();
-            state.sfxGain.connect(state.exportDest);
-            state.exportDest.stream.getAudioTracks().forEach(function (tr) { tracks.push(tr); });
-          } catch (e) { state.exportDest = null; }
-        }
-        if (hasAudio && ac) {
-          try {
-            if (!state.audioSourceNode) {
-              state.audioSourceNode = ac.createMediaElementSource(el.audioPreview);
-              state.audioSourceNode.connect(ac.destination);
+            if (state.sfxGain) state.sfxGain.connect(state.exportDest);
+            if (hasAudio) {
+              try {
+                if (!state.audioSourceNode) {
+                  state.audioSourceNode = ac.createMediaElementSource(el.audioPreview);
+                  state.audioSourceNode.connect(ac.destination);
+                }
+                state.audioSourceNode.connect(state.exportDest);
+                state._audioDest = state.exportDest;
+              } catch (e2) { hasAudio = false; }
             }
-            var dest = ac.createMediaStreamDestination();
-            state.audioSourceNode.connect(dest);
-            state._audioDest = dest;
-            dest.stream.getAudioTracks().forEach(function (tr) { tracks.push(tr); });
-          } catch (e) { hasAudio = false; }
+            var at = state.exportDest.stream.getAudioTracks();
+            if (at.length) tracks.push(at[0]);
+          } catch (e) { state.exportDest = null; }
         }
         var combined = new MediaStream(tracks);
         state.recChunks = [];
@@ -4394,6 +4937,9 @@ Pesan sekarang, link di bio!</textarea>
         if (state._audioDest && state.audioSourceNode) {
           try { state.audioSourceNode.disconnect(state._audioDest); } catch (e) {}
           state._audioDest = null;
+        }
+        if (!audioAttached()) {
+          el.status.textContent = "Selesai! Catatan: kamu belum menambahkan musik/rekaman suara, jadi video hanya berisi efek suara. Tambahkan audio di panel \"Suara, foto & latar\" kalau mau ada suaranya.";
         }
         if (state.exportDest && state.sfxGain) {
           try { state.sfxGain.disconnect(state.exportDest); } catch (e) {}
